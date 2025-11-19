@@ -1,9 +1,11 @@
-import express from "express";
-import helmet from "helmet";
-import morgan from "morgan";
-import cors from "cors";
-import dotenv from "dotenv";
-import productRouter from "./routes/productRoute.js";
+import express from 'express';
+import helmet from 'helmet';
+import morgan from 'morgan';
+import cors from 'cors';
+import dotenv from 'dotenv';
+import {sql} from './config/db.js';
+
+import productRoutes from './routes/productRoutes.js';
 
 dotenv.config();
 
@@ -13,33 +15,31 @@ const PORT = process.env.PORT || 3000;
 app.use(express.json());
 app.use(cors());
 app.use(helmet());
-app.use(morgan("dev"));
+app.use(morgan('dev'));
 
-// Basic health check
-app.get("/health", (req, res) => res.json({ status: "ok" }));
 
-app.use("/api/product", productRouter);
+app.use('/api/products', productRoutes);
 
-// 404 handler
-app.use((req, res, next) => {
-    res.status(404).json({ error: "Not Found" });
+async function initDB() {
+  try {
+    await sql`
+      CREATE TABLE IF NOT EXISTS products (
+        id SERIAL PRIMARY KEY,
+        name VARCHAR(255) NOT NULL,
+        image VARCHAR(255) NOT NULL,
+        price DECIMAL(10, 2) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `;
+
+    console.log("Database initialized successfully");
+  } catch (error) {
+    console.log("Error initDB", error);
+  }
+}
+
+initDB().then(() => {
+  app.listen(PORT, () => {
+    console.log("Server is running on port " + PORT);
+  });
 });
-
-// centralized error handler
-app.use((err, req, res, next) => {
-    console.error(err);
-    const status = err.status || 500;
-    res.status(status).json({ error: err.message || "Internal Server Error" });
-});
-
-const server = app.listen(PORT, () => {
-    console.log(`Server is running on http://localhost:${PORT}`);
-});
-
-// Graceful shutdown
-process.on("SIGINT", () => {
-    console.log("Shutting down server...");
-    server.close(() => process.exit(0));
-});
-
-export default app;
